@@ -2,12 +2,12 @@
 
 This Chrome extension adds a collapsible sidebar beside the SAP Commerce Cloud Portal. The sidebar appears when you select a subscription, and the portal resizes to fit beside it.
 
-- At the subscription level, the sidebar shows the name, technical code, status, and lock status of every environment.
-- On an environment detail page, the sidebar shows the selected environment and its endpoints, including maintenance mode, external monitoring, and IP access. The monitoring status appears when external monitoring is enabled.
-- Collapse or expand the sidebar using the button in the divider. The CXDEV Tools logo appears at the top in both states. On an environment detail page, the divider shows the lock status even when collapsed. The dot is red when locked, green when unlocked, and gray when the status is unknown.
-- The link icons open the environment or endpoint edit page in the same tab.
+- At the subscription level, each environment card shows its lock, status, and hibernation badges above the name, plus links to Services and Data Backups. Select **More details** to open and load the Services list for one environment at a time.
+- On an environment detail page, Services are always expanded inside the environment card. Endpoint cards below it show maintenance mode, external monitoring, and IP access. The monitoring status appears when external monitoring is enabled.
+- Service rows link to the portal and show available and desired replicas. Zero available replicas means **STOPPED**. Matching replica counts means **STARTED** when available replicas are above zero. Other replica counts show **PROCESSING**. Services marked as non-runnable appear last and show **Not runnable** when both replica counts are missing.
+- Use the toggle beside the CXDEV Tools title to collapse or expand the sidebar. The logo stays at the top. In the 48-pixel collapsed sidebar, each environment code links to its portal page and has a red dot when locked, green when unlocked, or gray when the status is unknown.
 - Use the eye icon next to an endpoint name to hide or show it. Hidden endpoints appear in a compact list at the bottom under **Hidden** (**Ausgeblendet** in German). Chrome saves the setting locally for each combination of subscription, environment, and endpoint.
-- The sidebar fetches data when you open or switch subscriptions or environments, then every 15 seconds. Chrome may extend this interval in background tabs. The status refreshes as soon as you return to the tab.
+- Automatic refresh runs every 15 seconds and when you switch environments or return to the tab. Use Pause to stop it, Refresh to load data manually, and Resume to restart it. Chrome saves the pause setting locally. Reloading the portal page loads the data once even when automatic refresh is paused.
 
 The extension uses your existing SAP portal session to make read-only GET requests to the same domain.
 
