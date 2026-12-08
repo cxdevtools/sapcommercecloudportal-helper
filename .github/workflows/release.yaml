@@ -1,0 +1,62 @@
+name: Package and publish Chrome extension
+
+on:
+  push:
+    tags:
+      - '*.*.*'
+      - "!*.*.*-rc*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out tagged source
+        uses: actions/checkout@v7
+
+      - name: Validate release version and manifests
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          if [[ ! "$RELEASE_TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Release tags must use MAJOR.MINOR.PATCH, got: $RELEASE_TAG" >&2
+            exit 1
+          fi
+
+          EXTENSION_VERSION="$(jq -r '.version // empty' manifest.json)"
+          
+          test "$EXTENSION_VERSION" = "$RELEASE_TAG"
+          
+      - name: Build and verify extension archive
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          mkdir -p dist
+          PACKAGE_PATH="dist/sapcommerceportal-helper-${RELEASE_TAG}.zip"
+          zip -q -r "$PACKAGE_PATH" \
+            manifest.json \
+            sidebar.js \
+            README.md \
+            LICENSE \
+            icons/
+          unzip -t "$PACKAGE_PATH"
+          sha256sum "$PACKAGE_PATH" > "$PACKAGE_PATH.sha256"
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          PACKAGE_PATH="dist/sapcommerceportal-helper-${RELEASE_TAG}.zip"
+          CHECKSUM_PATH="$PACKAGE_PATH.sha256"
+
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "$PACKAGE_PATH" "$CHECKSUM_PATH" --clobber
+          else
+            gh release create "$RELEASE_TAG" "$PACKAGE_PATH" "$CHECKSUM_PATH" \
+              --title "SAP Commerce Portal Helper ${RELEASE_TAG}" \
+              --generate-notes
+          fi
