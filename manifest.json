@@ -1,0 +1,27 @@
+{
+  "manifest_version": 3,
+  "name": "CXDEV Tools - SAP Commerce Cloud Portal Helper",
+  "version": "1.0.0",
+  "description": "Helper to provide additional information about the environments and endpoints of the SAP Commerce Cloud Portal. Uses the cookies and does not need any credentials. The tool is read-only and never changes any configuration.",
+  "minimum_chrome_version": "120",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "permissions": ["storage"],
+  "content_scripts": [
+    {
+      "matches": ["https://portal.commerce.ondemand.com/*"],
+      "js": ["sidebar.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["icons/icon48.png"],
+      "matches": ["https://portal.commerce.ondemand.com/*"]
+    }
+  ]
+}
