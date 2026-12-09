@@ -23,14 +23,15 @@
       fewerDetails: "Weniger Details",
       notRunnable: "Nicht ausführbar",
       runningServices: (running, total) => `${running} von ${total} aktiv`,
-      pauseRefresh: "Automatische Aktualisierung pausieren",
-      resumeRefresh: "Automatische Aktualisierung fortsetzen",
-      pause: "Pausieren",
-      resume: "Fortsetzen",
+      autoRefresh: "Auto-Refresh",
+      enableAutoRefresh: "Auto-Refresh einschalten",
+      disableAutoRefresh: "Auto-Refresh ausschalten",
       refresh: "Aktualisieren",
-      refreshPaused: "Automatische Aktualisierung pausiert. Daten manuell aktualisieren.",
+      about: "Über",
+      moreExtensions: "Weitere Extensions",
+      supportProject: "Projekt unterstützen",
       settingsLoadError: "Einstellungen konnten nicht geladen werden.",
-      refreshSaveError: "Aktualisierungseinstellung konnte nicht gespeichert werden.",
+      settingsSaveError: "Einstellung konnte nicht gespeichert werden.",
       hidden: "Ausgeblendet",
       visibilitySaveError: "Sichtbarkeit konnte nicht gespeichert werden.",
       hideEndpoint: name => `${name} ausblenden`,
@@ -70,14 +71,15 @@
       fewerDetails: "Fewer details",
       notRunnable: "Not runnable",
       runningServices: (running, total) => `${running} of ${total} running`,
-      pauseRefresh: "Pause automatic refresh",
-      resumeRefresh: "Resume automatic refresh",
-      pause: "Pause",
-      resume: "Resume",
+      autoRefresh: "Auto refresh",
+      enableAutoRefresh: "Enable auto refresh",
+      disableAutoRefresh: "Disable auto refresh",
       refresh: "Refresh",
-      refreshPaused: "Automatic refresh paused. Refresh to load data.",
+      about: "About",
+      moreExtensions: "More extensions",
+      supportProject: "Support the project",
       settingsLoadError: "Could not load settings.",
-      refreshSaveError: "Could not save refresh setting.",
+      settingsSaveError: "Could not save setting.",
       hidden: "Hidden",
       visibilitySaveError: "Could not save visibility.",
       hideEndpoint: name => `Hide ${name}`,
@@ -103,8 +105,10 @@
   };
   const text = translations[language];
   const visibilityPrefix = "hidden-endpoint:";
-  const refreshPausedKey = "refresh-paused";
+  const expandedPrefix = "sidebar-expanded:";
+  const autoRefreshPrefix = "auto-refresh:";
   const changesDuringLoad = new Map();
+  const pendingSubscriptionChanges = new Set();
   const pendingVisibilityChanges = new Set();
   const snapshots = new Map();
   const serviceSnapshots = new Map();
@@ -112,18 +116,17 @@
     external: "M13 5h6v6m0-6-9 9m-1-8H6a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-3",
     arrow: "M4 12h15m-6-6 6 6-6 6",
     chevron: "m6 9 6 6 6-6",
+    sidebar: "m9 7-5 5 5 5m6-10 5 5-5 5",
+    info: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0Zm-10-1v5m0-8h.01",
     refresh: "M20 6v5h-5m5 0a8 8 0 1 0-1.6 6",
-    pause: "M9 5v14m6-14v14",
-    play: "m9 5 10 7-10 7Z",
+    clock: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM12 6v6l4 2",
     status: "M3 12h4l3-6 4 12 3-6h4",
     moon: "M20 15a8.5 8.5 0 0 1-11-11 8.5 8.5 0 1 0 11 11Z",
     eye: "M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z",
     eyeOff: "M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M6.5 6.5C3.5 8.3 2 12 2 12s3.5 6 10 6a10 10 0 0 0 5.5-1.6M10 6.2a10 10 0 0 1 2-.2c6.5 0 10 6 10 6a14 14 0 0 1-1.6 2.2"
   };
   let activeView;
-  let hiddenEndpoints;
-  let refreshPaused = false;
-  let refreshSettingChanged = false;
+  let settings;
 
   const host = document.createElement("div");
   host.id = "cxdev-environment-status-sidebar";
@@ -152,6 +155,7 @@
       align-self: start;
       position: sticky;
       top: 0;
+      z-index: 1;
     }
   `);
   document.adoptedStyleSheets = [...document.adoptedStyleSheets, portalLayout];
@@ -181,9 +185,11 @@
       height: 100dvh;
       border-inline-start: 1px solid var(--border);
       background: var(--sapBackgroundColor, #f3f6fa);
+      box-shadow: -4px 0 12px rgb(23 40 62 / .09);
     }
 
     .header {
+      position: relative;
       display: flex;
       flex-direction: column;
       gap: 6px;
@@ -193,6 +199,29 @@
     .brand, .actions { display: flex; align-items: center; gap: 6px; }
     .logo { flex: 0 0 30px; width: 30px; height: 30px; }
     .title { flex: 1; margin: 0; font-size: 15px; }
+    .about { position: relative; }
+    .about-popover {
+      position: absolute;
+      z-index: 2;
+      top: calc(100% + 5px);
+      right: 0;
+      display: grid;
+      min-width: max-content;
+      padding: 4px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--card-background);
+      box-shadow: 0 4px 12px rgb(23 40 62 / .16);
+      font-size: 12px;
+    }
+    .about-popover a {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 6px 8px;
+      border-radius: 4px;
+    }
+    .about-popover a:hover { background: var(--sapList_Hover_Background, #e5edf6); }
     .timestamp { display: block; color: var(--muted); font-size: 12px; }
     .message { margin: 0; padding: 10px 12px; color: var(--muted); }
     .message:empty { display: none; }
@@ -221,16 +250,30 @@
     }
     :is(a, button):focus-visible { outline: 2px solid var(--highlight); outline-offset: -2px; }
     svg { flex: none; width: 15px; height: 15px; }
-    .toggle[aria-expanded="false"] svg { transform: rotate(180deg); }
+    .control.toggle {
+      position: absolute;
+      z-index: 1;
+      bottom: 0;
+      left: 0;
+      transform: translate(-50%, 50%);
+      min-width: 26px;
+      min-height: 26px;
+      padding: 0;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--card-background);
+      box-shadow: 0 1px 3px rgb(23 40 62 / .10);
+    }
 
     .panel[data-collapsed] { width: 48px; }
     .panel[data-collapsed] .header { padding: 7px 0; }
     .panel[data-collapsed] :is(.brand, .actions) { flex-direction: column; }
+    .panel[data-collapsed] .about-popover { top: 0; right: calc(100% + 15px); }
     .panel[data-collapsed] :is(.title, .timestamp, .control-label, .message, .settings-message,
       .section-title, .environment-name, .environment-link svg, .environment-details, .environment-badges, .detail-section, .empty) {
       display: none;
     }
-    .panel[data-collapsed] .results { padding: 4px 2px; scrollbar-width: thin; }
+    .panel[data-collapsed] .results { padding: 10px 2px 4px; scrollbar-width: thin; }
     .panel[data-collapsed] .list { gap: 2px; }
     .panel[data-collapsed] .card {
       padding: 0;
@@ -369,23 +412,41 @@
   const toggle = element("button", "control toggle");
   toggle.type = "button";
   toggle.setAttribute("aria-controls", "status-results");
-  toggle.append(icon("arrow"));
-  brand.append(logo, title, toggle);
+  toggle.append(icon("sidebar"));
+
+  const about = element("div", "about");
+  const aboutButton = element("button", "control");
+  aboutButton.type = "button";
+  aboutButton.setAttribute("aria-label", text.about);
+  aboutButton.title = text.about;
+  aboutButton.setAttribute("aria-controls", "cxdev-about");
+  aboutButton.append(icon("info"), element("span", "control-label", text.about));
+  const aboutPopover = element("nav", "about-popover");
+  aboutPopover.id = "cxdev-about";
+  aboutPopover.setAttribute("aria-label", text.about);
+  aboutPopover.append(
+    aboutLink(text.moreExtensions, "https://cxdev.me"),
+    aboutLink("GitHub", "https://github.com/cxdevtools"),
+    aboutLink(text.supportProject, "https://github.com/sponsors/cxdevtools")
+  );
+  about.append(aboutButton, aboutPopover);
+  brand.append(logo, title, about);
 
   const actions = element("div", "actions");
-  const pauseButton = element("button", "control");
-  pauseButton.type = "button";
-  pauseButton.setAttribute("aria-label", text.pauseRefresh);
+  const autoRefreshButton = element("button", "control");
+  autoRefreshButton.type = "button";
+  autoRefreshButton.setAttribute("aria-label", text.autoRefresh);
+  autoRefreshButton.append(icon("clock"), element("span", "control-label", text.autoRefresh));
   const refreshButton = element("button", "control");
   refreshButton.type = "button";
   refreshButton.setAttribute("aria-label", text.refresh);
   refreshButton.title = text.refresh;
   refreshButton.append(icon("refresh"), element("span", "control-label", text.refresh));
-  actions.append(pauseButton, refreshButton);
+  actions.append(autoRefreshButton, refreshButton);
 
   const timestamp = element("time", "timestamp");
   timestamp.hidden = true;
-  header.append(brand, actions, timestamp);
+  header.append(brand, actions, timestamp, toggle);
 
   const message = element("p", "message");
   message.setAttribute("role", "status");
@@ -395,21 +456,21 @@
   results.id = "status-results";
   panel.append(header, message, settingsMessage, results);
   shadow.append(panel);
-  setCollapsed(false);
-  updatePauseButton();
+  setCollapsed(true);
+  setAboutOpen(false);
 
-  toggle.addEventListener("click", () => {
-    const collapsed = toggle.getAttribute("aria-expanded") === "true";
-    setCollapsed(collapsed);
-    if (!activeView) return;
-    if (collapsed) {
-      if (!activeView.environment) stopServiceRequest(activeView);
-    } else {
-      if (activeView.data) renderResults(activeView);
-      poll(activeView);
-    }
+  toggle.addEventListener("click", () => toggleSubscriptionSetting(expandedPrefix));
+  autoRefreshButton.addEventListener("click", () => toggleSubscriptionSetting(autoRefreshPrefix));
+  aboutButton.addEventListener("click", () => setAboutOpen(aboutPopover.hidden));
+  document.addEventListener("click", dismissAboutOutside);
+  document.addEventListener("focusin", dismissAboutOutside);
+  shadow.addEventListener("focusin", dismissAboutOutside);
+  shadow.addEventListener("keydown", event => {
+    if (event.key !== "Escape" || aboutPopover.hidden || !event.composedPath().includes(about)) return;
+    event.stopPropagation();
+    setAboutOpen(false);
+    aboutButton.focus();
   });
-  pauseButton.addEventListener("click", toggleRefresh);
   refreshButton.addEventListener("click", () => {
     if (activeView) poll(activeView, true);
   });
@@ -423,6 +484,24 @@
     return node;
   }
 
+  function aboutLink(label, url) {
+    const link = element("a", "link");
+    link.href = url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.append(label, icon("external"));
+    return link;
+  }
+
+  function setAboutOpen(open) {
+    aboutPopover.hidden = !open;
+    aboutButton.setAttribute("aria-expanded", String(open));
+  }
+
+  function dismissAboutOutside(event) {
+    if (!aboutPopover.hidden && !event.composedPath().includes(about)) setAboutOpen(false);
+  }
+
   function setCollapsed(collapsed) {
     panel.toggleAttribute("data-collapsed", collapsed);
     const label = collapsed ? text.expandSidebar : text.collapseSidebar;
@@ -433,46 +512,57 @@
 
   async function init() {
     await loadSettings();
-    window.navigation.addEventListener("currententrychange", () => syncView());
+    window.navigation.addEventListener("currententrychange", syncView);
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible" && activeView) poll(activeView);
     });
-    syncView(true);
+    syncView();
   }
 
-  function updatePauseButton() {
-    const action = refreshPaused ? text.resume : text.pause;
-    pauseButton.title = refreshPaused ? text.resumeRefresh : text.pauseRefresh;
-    pauseButton.setAttribute("aria-pressed", String(refreshPaused));
-    pauseButton.replaceChildren(icon(refreshPaused ? "play" : "pause"), element("span", "control-label", action));
+  function subscriptionKey(view, prefix) {
+    return prefix + view.subscription;
   }
 
-  function setRefreshPaused(paused) {
-    if (paused === refreshPaused) return;
-    refreshPaused = paused;
-    updatePauseButton();
+  function autoRefreshEnabled(view) {
+    return settings.has(subscriptionKey(view, autoRefreshPrefix));
+  }
+
+  function updateAutoRefreshButton(view) {
+    const enabled = autoRefreshEnabled(view);
+    autoRefreshButton.title = enabled ? text.disableAutoRefresh : text.enableAutoRefresh;
+    autoRefreshButton.setAttribute("aria-pressed", String(enabled));
+  }
+
+  async function toggleSubscriptionSetting(prefix) {
     if (!activeView) return;
-    if (paused) {
-      stopPolling(activeView);
-      if (!activeView.data) showMessage(text.refreshPaused);
-    } else {
-      poll(activeView);
+    const subscription = activeView.subscription;
+    const key = subscriptionKey(activeView, prefix);
+    if (pendingSubscriptionChanges.has(key)) return;
+    pendingSubscriptionChanges.add(key);
+    settingsMessage.textContent = "";
+    try {
+      await chrome.storage.local.set({ [key]: !settings.has(key) });
+    } catch {
+      if (activeView?.subscription === subscription) settingsMessage.textContent = text.settingsSaveError;
+    } finally {
+      pendingSubscriptionChanges.delete(key);
     }
   }
 
-  async function toggleRefresh() {
-    const previous = refreshPaused;
-    pauseButton.disabled = true;
-    settingsMessage.textContent = "";
-    setRefreshPaused(!previous);
-    try {
-      await chrome.storage.local.set({ [refreshPausedKey]: !previous });
-    } catch {
-      setRefreshPaused(previous);
-      settingsMessage.textContent = text.refreshSaveError;
-    } finally {
-      pauseButton.disabled = false;
+  function updateSidebar(view) {
+    const expanded = settings.has(subscriptionKey(view, expandedPrefix));
+    if (expanded === (toggle.getAttribute("aria-expanded") === "true")) return;
+    setCollapsed(!expanded);
+    setAboutOpen(false);
+    if (!expanded) {
+      if (!view.environment) stopServiceRequest(view);
+      return;
     }
+    if (view.data) {
+      if (view.openServices && !serviceSnapshots.has(servicePath(view, view.openServices))) loadServices(view);
+      renderResults(view);
+    }
+    poll(view);
   }
 
   function stopPolling(view) {
@@ -480,17 +570,16 @@
     view.request?.abort();
     view.request = undefined;
     refreshButton.disabled = false;
-    if (stopServiceRequest(view) && view.data) renderResults(view);
+    stopServiceRequest(view);
   }
 
   function stopServiceRequest(view) {
     const request = view.serviceRequest;
     view.serviceRequest = undefined;
     request?.controller.abort();
-    return Boolean(request);
   }
 
-  function syncView(initial = false) {
+  function syncView() {
     // Narrow the subscription-wide view only on the commerce-cloud environment route.
     const [subscription, environment] = portalRoute(location.pathname);
     const apiBase = subscription && `/v1/subscriptions/${subscription}/environments`;
@@ -498,6 +587,7 @@
     if (path === activeView?.path) return;
 
     if (activeView) stopPolling(activeView);
+    setAboutOpen(false);
     if (!path) {
       activeView = undefined;
       host.remove();
@@ -506,12 +596,14 @@
 
     const environmentsUrl = `/subscription/${subscription}/applications/commerce-cloud/environments`;
     const environmentUrl = environment && `${environmentsUrl}/${environment}`;
-    activeView = { path, environment, apiBase, environmentsUrl, environmentUrl };
+    activeView = { path, subscription, environment, apiBase, environmentsUrl, environmentUrl };
+    setCollapsed(!settings.has(subscriptionKey(activeView, expandedPrefix)));
+    updateAutoRefreshButton(activeView);
     const snapshot = snapshots.get(path);
     if (snapshot) showData(activeView, snapshot.data, snapshot.updatedAt);
-    else showMessage(refreshPaused && !initial ? text.refreshPaused : text.loading);
+    else showMessage(text.loading);
     if (!host.isConnected) document.body.append(host);
-    poll(activeView, initial);
+    poll(activeView, !snapshot);
   }
 
   function portalRoute(pathname) {
@@ -538,7 +630,7 @@
   }
 
   async function poll(view, manual = false) {
-    if (view !== activeView || view.request || (refreshPaused && !manual)) return;
+    if (view !== activeView || view.request || (!manual && !autoRefreshEnabled(view))) return;
     clearTimeout(view.timer);
     const started = performance.now();
     const request = new AbortController();
@@ -568,7 +660,7 @@
       if (isCurrent()) {
         view.request = undefined;
         refreshButton.disabled = false;
-        if (!refreshPaused) {
+        if (autoRefreshEnabled(view)) {
           const delay = Math.max(0, pollInterval - (performance.now() - started));
           view.timer = setTimeout(() => poll(view), delay);
         }
@@ -705,7 +797,7 @@
       const code = pathSegment(endpoint.code);
       const url = code && `${view.environmentUrl}/endpoints/${code}/edit`;
       const key = url && visibilityKey(view, code);
-      const isHidden = key && hiddenEndpoints.has(key);
+      const isHidden = key && settings.has(key);
       const control = key && visibilityButton(view, endpoint, key, isHidden);
       const heading = endpointHeading(endpoint, url, control);
 
@@ -743,6 +835,10 @@
     return `${visibilityPrefix}${view.environmentUrl}/${endpointSegment}`;
   }
 
+  function isSettingKey(key) {
+    return key.startsWith(visibilityPrefix) || key.startsWith(expandedPrefix) || key.startsWith(autoRefreshPrefix);
+  }
+
   async function loadSettings() {
     let saved = {};
     try {
@@ -750,32 +846,34 @@
     } catch {
       settingsMessage.textContent = text.settingsLoadError;
     }
-    if (!refreshSettingChanged) setRefreshPaused(saved[refreshPausedKey] === true);
-    hiddenEndpoints = new Set(Object.keys(saved).filter(key => key.startsWith(visibilityPrefix) && saved[key] === true));
-    for (const [key, isHidden] of changesDuringLoad) {
-      if (isHidden) hiddenEndpoints.add(key);
-      else hiddenEndpoints.delete(key);
+    settings = new Set(Object.keys(saved).filter(key => isSettingKey(key) && saved[key] === true));
+    for (const [key, enabled] of changesDuringLoad) {
+      if (enabled) settings.add(key);
+      else settings.delete(key);
     }
     changesDuringLoad.clear();
   }
 
   function syncSettings(changes) {
-    if (Object.hasOwn(changes, refreshPausedKey)) {
-      refreshSettingChanged = true;
-      setRefreshPaused(changes[refreshPausedKey].newValue === true);
-    }
     const view = activeView;
     const viewPrefix = view?.environment && visibilityKey(view, "");
     let redraw = false;
     for (const [key, { newValue }] of Object.entries(changes)) {
-      if (!key.startsWith(visibilityPrefix)) continue;
-      const isHidden = newValue === true;
-      if (!hiddenEndpoints) changesDuringLoad.set(key, isHidden);
-      else if (isHidden) hiddenEndpoints.add(key);
-      else hiddenEndpoints.delete(key);
+      if (!isSettingKey(key)) continue;
+      const enabled = newValue === true;
+      if (!settings) changesDuringLoad.set(key, enabled);
+      else if (enabled) settings.add(key);
+      else settings.delete(key);
       if (viewPrefix && key.startsWith(viewPrefix)) redraw = true;
     }
-    if (redraw && hiddenEndpoints && view.data) renderResults(view);
+    if (!view) return;
+    if (Object.hasOwn(changes, subscriptionKey(view, expandedPrefix))) updateSidebar(view);
+    if (Object.hasOwn(changes, subscriptionKey(view, autoRefreshPrefix))) {
+      updateAutoRefreshButton(view);
+      if (autoRefreshEnabled(view)) poll(view);
+      else clearTimeout(view.timer);
+    }
+    if (redraw && view.data) renderResults(view);
   }
 
   function visibilityButton(view, endpoint, key, isHidden) {
