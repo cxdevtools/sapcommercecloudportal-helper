@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "CXDEV Tools - SAP Commerce Cloud Portal Helper",
-  "version": "1.1.0",
+  "version": "2.0.0",
   "description": "Helper to provide additional information about the environments and endpoints of the SAP Commerce Cloud Portal.",
   "minimum_chrome_version": "120",
   "icons": {
